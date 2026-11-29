@@ -17,6 +17,12 @@
 //    GET /server/peak/today                 → höchste Online-Spielerzahl
 //      HEUTE (Kalendertag Europe/Berlin) + Zeitpunkt – NEU,
 //      Server-Info-Update
+//  ENDPUNKTE ERFOLGE (GET + POST, Supabase statt D1 – siehe
+//  src/achievements.js, NEU im Erfolge-Update):
+//    POST /api/link, POST /api/sync                  → Mod
+//    POST /api/link/create, GET /api/link/status,
+//    POST /api/link/unlink, GET /api/achievements,
+//    POST /api/achievements/manual                   → App
 //
 //  ✅ UMBENANNT (Server-Status-Update): "opapp-shards-api" → "opapp-api",
 //  da der Worker jetzt mehr als nur die OPShard-Kurse abdeckt. Beim
@@ -55,7 +61,23 @@
 //  00:00 UTC) deployen – der erste Lauf mit RETENTION_DAYS = 60 löscht
 //  einmalig die ältesten ca. 30 Tage Snapshots. Details: siehe
 //  RELEASE_NOTES.md.
+//
+//  ÄNDERUNGEN (Erfolge-Update):
+//    - NEU: import handleApiRequest aus ./achievements.js. In
+//      handleRequest() werden ALLE Pfade unter /api/ vor der
+//      GET-Only-Prüfung an dieses Modul übergeben (Erfolge brauchen
+//      POST). Alle bisherigen Routen bleiben unverändert GET-only.
+//    - NEU: corsHeaders() erlaubt jetzt zusätzlich POST sowie die
+//      Header Authorization und X-Device-Id (die Web-App läuft im
+//      Browser und braucht das für /api/*).
+//    - Die Erfolge-Daten liegen in Supabase, NICHT in D1 – das
+//      D1-Tageslimit (rows_read) wird dadurch nicht zusätzlich belastet.
+//    - /health prüft die /api-Routen bewusst NICHT (sie hängen an
+//      Supabase; ein Supabase-Ausfall soll den Worker nicht als
+//      "offline" melden und keine Alerts auslösen).
 // ═══════════════════════════════════════════════════════════════
+
+import { handleApiRequest } from './achievements.js';
 
 const RATES_URL = 'https://api.opsucht.net/merchant/rates';
 
@@ -337,6 +359,14 @@ async function handleRequest(request, env) {
   const headers = corsHeaders();
 
   if (request.method === 'OPTIONS') return new Response(null, { headers });
+
+  // ✅ NEU (Erfolge-Update): /api/* (Verknüpfung, Sync, Erfolge) wird an
+  // src/achievements.js übergeben – VOR der GET-Only-Prüfung, weil diese
+  // Routen POST brauchen. Alle Routen darunter bleiben GET-only.
+  if (url.pathname.startsWith('/api/')) {
+    return handleApiRequest(request, env, url, headers);
+  }
+
   if (request.method !== 'GET') return new Response('Method Not Allowed', { status: 405, headers });
 
   if (url.pathname === '/health') {
@@ -783,10 +813,13 @@ function errorResponse(status, message, headers) {
   });
 }
 
+// ✅ GEÄNDERT (Erfolge-Update): POST sowie Authorization / X-Device-Id
+// erlaubt – nötig, weil die Web-App (opapp.pages.dev) /api/* aus dem
+// Browser aufruft. Die Mod ist kein Browser und von CORS nicht betroffen.
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Device-Id',
   };
 }
