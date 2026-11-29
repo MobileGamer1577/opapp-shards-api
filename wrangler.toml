@@ -35,9 +35,20 @@ database_id = "55508ed3-8739-4170-be83-4266754f7ce0"
 # zuletzt bekannten Health-Status (health:state, für Alerting bei
 # Zustandswechseln + Uptime-Tracking) und das Wartungsmodus-Flag
 # (health:maintenance).
+# ✅ NEU (Erfolge-Update): zusätzlich Fehlversuch-Zähler für /api/link
+# (Schlüssel "rl:link:<ip>", läuft nach 10 Minuten automatisch ab).
 [[kv_namespaces]]
 binding = "HEALTH_KV"
 id = "c10bed6d25b643ad9d4e69ff5719b568"
+
+# ✅ NEU (Erfolge-Update): Supabase-Projekt-URL für das Erfolge-Tracking
+# (src/achievements.js). Die URL ist NICHT geheim (steht auch in
+# api_constants.dart der App) und darf daher hier im öffentlichen Repo
+# stehen.
+# ❌ NICHT HIER EINTRAGEN: SUPABASE_SERVICE_KEY – das ist ein Secret!
+# Einmalig lokal setzen:  npx wrangler secret put SUPABASE_SERVICE_KEY
+[vars]
+SUPABASE_URL = "https://svstoiqsvnsxajajstfo.supabase.co"
 
 # ✅ HIER ÄNDERN: Intervalle anpassen (Cron Triggers sind auf dem
 # Free-Plan kostenlos, min. Intervall 1 Minute). Zwei Einträge, in
